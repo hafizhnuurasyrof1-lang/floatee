@@ -778,7 +778,7 @@ jobs:
                           if (!searchUrl.isNullOrBlank()) {
                               webView.loadUrl(searchUrl)
                           } else {
-                              webView.loadUrl("https://lens.google.com/?hl=id")
+                              webView.loadUrl("https://www.google.com/searchbyimage")
                           }
                       }
                   }
@@ -801,19 +801,16 @@ jobs:
                           )
                       }
 
-                      val cr = 13.toChar().toString()
-                      val lf = 10.toChar().toString()
-                      val eol = cr + lf
-                      val dashDash = "--"
-                      val headerPart = dashDash + boundary + eol +
-                          "Content-Disposition: form-data; name="encoded_image"; filename="crop.jpg"" + eol +
+                      val eol = "\r\n"
+                      val head = "--" + boundary + eol +
+                          "Content-Disposition: form-data; name=encoded_image; filename=crop.jpg" + eol +
                           "Content-Type: image/jpeg" + eol + eol
-                      val footerPart = eol + dashDash + boundary + dashDash + eol
+                      val foot = eol + "--" + boundary + "--" + eol
 
                       conn.outputStream.use { out ->
-                          out.write(headerPart.toByteArray(Charsets.UTF_8))
+                          out.write(head.toByteArray(Charsets.UTF_8))
                           out.write(jpgBytes)
-                          out.write(footerPart.toByteArray(Charsets.UTF_8))
+                          out.write(foot.toByteArray(Charsets.UTF_8))
                           out.flush()
                       }
 
