@@ -24,7 +24,7 @@ jobs:
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/xml
 
-          cat > settings.gradle.kts <<'ZZEOFZZ'
+          cat <<'EOF' > settings.gradle.kts
           pluginManagement {
               repositories {
                   google()
@@ -41,23 +41,23 @@ jobs:
           }
           rootProject.name = "FloateeAI"
           include(":app")
-          ZZEOFZZ
+          EOF
 
-          cat > build.gradle.kts <<'ZZEOFZZ'
+          cat <<'EOF' > build.gradle.kts
           plugins {
               id("com.android.application") version "8.5.2" apply false
               id("org.jetbrains.kotlin.android") version "1.9.24" apply false
           }
-          ZZEOFZZ
+          EOF
 
-          cat > gradle.properties <<'ZZEOFZZ'
+          cat <<'EOF' > gradle.properties
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           android.useAndroidX=true
           android.nonTransitiveRClass=true
           kotlin.code.style=official
-          ZZEOFZZ
+          EOF
 
-          cat > app/build.gradle.kts <<'ZZEOFZZ'
+          cat <<'EOF' > app/build.gradle.kts
           plugins {
               id("com.android.application")
               id("org.jetbrains.kotlin.android")
@@ -87,9 +87,9 @@ jobs:
                   jvmTarget = "17"
               }
           }
-          ZZEOFZZ
+          EOF
 
-          cat > app/src/main/AndroidManifest.xml <<'ZZEOFZZ'
+          cat <<'EOF' > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -130,9 +130,9 @@ jobs:
                       android:grantUriPermissions="true" />
               </application>
           </manifest>
-          ZZEOFZZ
+          EOF
 
-          cat > app/src/main/res/drawable/ic_logo.xml <<'ZZEOFZZ'
+          cat <<'EOF' > app/src/main/res/drawable/ic_logo.xml
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="48dp"
               android:height="48dp"
@@ -145,16 +145,16 @@ jobs:
                   android:fillColor="#FFFFFF"
                   android:pathData="M24,10L27.5,20.5L38,24L27.5,27.5L24,38L20.5,27.5L10,24L20.5,20.5Z" />
           </vector>
-          ZZEOFZZ
+          EOF
 
-          cat > app/src/main/res/values/strings.xml <<'ZZEOFZZ'
+          cat <<'EOF' > app/src/main/res/values/strings.xml
           <resources>
               <string name="app_name">Ask AI Float</string>
               <string name="accessibility_description">Menampilkan tombol melayang dan otomatis menampilkan hasil pencarian di jendela mengambang yang bisa digeser serta diatur ukurannya.</string>
           </resources>
-          ZZEOFZZ
+          EOF
 
-          cat > app/src/main/res/xml/accessibility_service_config.xml <<'ZZEOFZZ'
+          cat <<'EOF' > app/src/main/res/xml/accessibility_service_config.xml
           <?xml version="1.0" encoding="utf-8"?>
           <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
               android:accessibilityEventTypes="typeWindowStateChanged"
@@ -163,9 +163,9 @@ jobs:
               android:canTakeScreenshot="true"
               android:description="@string/accessibility_description"
               android:notificationTimeout="100" />
-          ZZEOFZZ
+          EOF
 
-          cat > app/src/main/java/com/example/askai/Prefs.kt <<'ZZEOFZZ'
+          cat <<'EOF' > app/src/main/java/com/example/askai/Prefs.kt
           package com.example.askai
 
           import android.content.Context
@@ -193,9 +193,9 @@ jobs:
           }
 
           fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-          ZZEOFZZ
+          EOF
 
-          cat > app/src/main/java/com/example/askai/ImageProvider.kt <<'ZZEOFZZ'
+          cat <<'EOF' > app/src/main/java/com/example/askai/ImageProvider.kt
           package com.example.askai
 
           import android.content.ContentProvider
@@ -251,9 +251,9 @@ jobs:
               override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
               override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
           }
-          ZZEOFZZ
+          EOF
 
-          cat > app/src/main/java/com/example/askai/SelectView.kt <<'ZZEOFZZ'
+          cat <<'EOF' > app/src/main/java/com/example/askai/SelectView.kt
           package com.example.askai
 
           import android.content.Context
@@ -345,9 +345,9 @@ jobs:
                   return true
               }
           }
-          ZZEOFZZ
+          EOF
 
-          cat > app/src/main/java/com/example/askai/MainActivity.kt <<'ZZEOFZZ'
+          cat <<'EOF' > app/src/main/java/com/example/askai/MainActivity.kt
           package com.example.askai
 
           import android.app.Activity
@@ -479,9 +479,9 @@ jobs:
                   preview.alpha = op / 100f
               }
           }
-          ZZEOFZZ
+          EOF
 
-          cat > app/src/main/java/com/example/askai/AskAccessibilityService.kt <<'ZZEOFZZ'
+          cat <<'EOF' > app/src/main/java/com/example/askai/AskAccessibilityService.kt
           package com.example.askai
 
           import android.accessibilityservice.AccessibilityService
@@ -778,7 +778,7 @@ jobs:
                           if (!searchUrl.isNullOrBlank()) {
                               webView.loadUrl(searchUrl)
                           } else {
-                              webView.loadUrl("https://www.google.com/searchbyimage")
+                              webView.loadUrl("https://lens.google.com/?hl=id")
                           }
                       }
                   }
@@ -801,7 +801,9 @@ jobs:
                           )
                       }
 
-                      val eol = "\r\n"
+                      val cr = 13.toChar()
+                      val lf = 10.toChar()
+                      val eol = "" + cr + lf
                       val head = "--" + boundary + eol +
                           "Content-Disposition: form-data; name=encoded_image; filename=crop.jpg" + eol +
                           "Content-Type: image/jpeg" + eol + eol
@@ -831,7 +833,7 @@ jobs:
                                   if (c == '"' || c == ''' || c == '<' || c == '>' || c.isWhitespace()) break
                                   end++
                               }
-                              body.substring(idx, end).replace("\u0026", "&")
+                              body.substring(idx, end)
                           } else {
                               null
                           }
@@ -1049,10 +1051,18 @@ jobs:
                   floatingParams = null
               }
           }
-          ZZEOFZZ
+          EOF
 
       - name: Build APK
-        run: gradle assembleDebug --no-daemon
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== RINGKASAN ERROR KOMPILASI ==="
+            grep -E "e: |error:|Unresolved reference|Expecting|type mismatch" build.log || tail -n 40 build.log
+            exit "$EXIT_CODE"
+          fi
 
       - name: Publish release
         env:
