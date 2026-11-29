@@ -150,7 +150,7 @@ jobs:
           cat > app/src/main/res/values/strings.xml <<'ZZEOFZZ'
           <resources>
               <string name="app_name">Ask AI Float</string>
-              <string name="accessibility_description">Menampilkan tombol melayang dan membuka hasil crop layar di jendela mengambang yang bisa digeser serta diatur ukurannya.</string>
+              <string name="accessibility_description">Menampilkan tombol melayang dan otomatis menampilkan hasil pencarian di jendela mengambang yang bisa digeser serta diatur ukurannya.</string>
           </resources>
           ZZEOFZZ
 
@@ -387,7 +387,7 @@ jobs:
                       textSize = 24f
                   })
                   root.addView(TextView(this).apply {
-                      text = "Ketuk tombol melayang, lingkari area layar, lalu hasil crop tampil di jendela mengambang yang bisa digeser dan diatur ukurannya."
+                      text = "Ketuk tombol melayang, lingkari area layar, lalu hasil pencarian otomatis muncul di jendela mengambang yang bisa digeser dan diatur ukurannya."
                       setPadding(0, dp(8), 0, dp(8))
                   })
 
@@ -517,6 +517,9 @@ jobs:
           import java.io.ByteArrayOutputStream
           import java.io.File
           import java.io.FileOutputStream
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.util.concurrent.Executors
           import kotlin.math.abs
           import kotlin.math.roundToInt
 
@@ -525,6 +528,7 @@ jobs:
               private var wm: WindowManager? = null
               private var prefs: SharedPreferences? = null
               private val handler = Handler(Looper.getMainLooper())
+              private val ioExecutor = Executors.newSingleThreadExecutor()
 
               private var bubble: ImageView? = null
               private lateinit var bubbleParams: WindowManager.LayoutParams
@@ -558,6 +562,7 @@ jobs:
 
               override fun onDestroy() {
                   cleanup()
+                  ioExecutor.shutdownNow()
                   super.onDestroy()
               }
 
@@ -695,7 +700,7 @@ jobs:
                   root.addView(
                       SelectView(this, shot) { crop ->
                           removeSelector()
-                          processCropAndShowFloating(crop)
+                          processCropAndSearch(crop)
                       },
                       FrameLayout.LayoutParams(
                           ViewGroup.LayoutParams.MATCH_PARENT,
@@ -748,7 +753,7 @@ jobs:
                   selector = null
               }
 
-              private fun processCropAndShowFloating(crop: Bitmap) {
+              private fun processCropAndSearch(crop: Bitmap) {
                   val uri: Uri? = try {
                       val dir = File(cacheDir, "shots").apply { mkdirs() }
                       dir.listFiles()?.forEach { it.delete() }
@@ -761,16 +766,82 @@ jobs:
                   latestCropUri = uri
 
                   val baos = ByteArrayOutputStream()
-                  crop.compress(Bitmap.CompressFormat.PNG, 100, baos)
-                  val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                  crop.compress(Bitmap.CompressFormat.JPEG, 88, baos)
+                  val jpgBytes = baos.toByteArray()
+                  val b64 = Base64.encodeToString(jpgBytes, Base64.NO_WRAP)
 
-                  val webView = showFloatingWindow(uri)
-                  val html = "<html><body style='margin:0;padding:14px;font-family:sans-serif;background:#f8fafc;color:#0f172a;text-align:center;'>" +
-                      "<div style='font-size:13px;font-weight:600;margin-bottom:10px;'>Area Terpilih (Jendela Mengambang)</div>" +
-                      "<img src='data:image/png;base64," + b64 + "' style='max-width:100%;max-height:58vh;border-radius:10px;border:1px solid #cbd5e1;'/>" +
-                      "<div style='margin-top:12px;font-size:12px;color:#475569;'>Geser header untuk memindahkan atau tarik sudut kanan bawah untuk mengubah ukuran.</div>" +
-                      "</body></html>"
-                  webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                  val webView = showFloatingWindow(uri, b64)
+
+                  ioExecutor.execute {
+                      val searchUrl = searchLensImage(jpgBytes)
+                      handler.post {
+                          if (!searchUrl.isNullOrBlank()) {
+                              webView.loadUrl(searchUrl)
+                          } else {
+                              webView.loadUrl("https://lens.google.com/?hl=id")
+                          }
+                      }
+                  }
+              }
+
+              private fun searchLensImage(jpgBytes: ByteArray): String? {
+                  return try {
+                      val boundary = "----FloateeBoundary" + System.currentTimeMillis()
+                      val endpoint = "https://lens.google.com/v3/upload?hl=id"
+                      val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                          requestMethod = "POST"
+                          doOutput = true
+                          instanceFollowRedirects = false
+                          connectTimeout = 12000
+                          readTimeout = 15000
+                          setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary)
+                          setRequestProperty(
+                              "User-Agent",
+                              "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+                          )
+                      }
+
+                      val cr = 13.toChar().toString()
+                      val lf = 10.toChar().toString()
+                      val eol = cr + lf
+                      val dashDash = "--"
+                      val headerPart = dashDash + boundary + eol +
+                          "Content-Disposition: form-data; name="encoded_image"; filename="crop.jpg"" + eol +
+                          "Content-Type: image/jpeg" + eol + eol
+                      val footerPart = eol + dashDash + boundary + dashDash + eol
+
+                      conn.outputStream.use { out ->
+                          out.write(headerPart.toByteArray(Charsets.UTF_8))
+                          out.write(jpgBytes)
+                          out.write(footerPart.toByteArray(Charsets.UTF_8))
+                          out.flush()
+                      }
+
+                      val code = conn.responseCode
+                      val loc = conn.getHeaderField("Location")
+                      if (code in 300..399 && !loc.isNullOrBlank()) {
+                          if (loc.startsWith("http")) loc else "https://lens.google.com" + loc
+                      } else {
+                          val body = runCatching {
+                              conn.inputStream.bufferedReader().use { it.readText() }
+                          }.getOrNull().orEmpty()
+                          val needle = "https://lens.google.com/search?"
+                          val idx = body.indexOf(needle)
+                          if (idx >= 0) {
+                              var end = idx
+                              while (end < body.length) {
+                                  val c = body[end]
+                                  if (c == '"' || c == ''' || c == '<' || c == '>' || c.isWhitespace()) break
+                                  end++
+                              }
+                              body.substring(idx, end).replace("\u0026", "&")
+                          } else {
+                              null
+                          }
+                      }
+                  } catch (_: Exception) {
+                      null
+                  }
               }
 
               private fun applySavedWindowSize() {
@@ -788,7 +859,7 @@ jobs:
               }
 
               @SuppressLint("ClickableViewAccessibility", "SetJavaScriptEnabled")
-              private fun showFloatingWindow(uri: Uri?): WebView {
+              private fun showFloatingWindow(uri: Uri?, cropBase64: String): WebView {
                   removeFloatingWindow()
 
                   val (sw, sh) = screenSize()
@@ -823,7 +894,7 @@ jobs:
                   }
 
                   val statusText = TextView(this).apply {
-                      text = "Jendela Mengambang"
+                      text = "Mencari jawaban..."
                       setTextColor(Color.WHITE)
                       textSize = 12f
                       maxLines = 1
@@ -831,16 +902,6 @@ jobs:
                   }
 
                   header.addView(statusText)
-
-                  header.addView(Button(this).apply {
-                      text = "Lens"
-                      textSize = 11f
-                      isAllCaps = false
-                      setOnClickListener {
-                          statusText.text = "Google Lens"
-                          (container.getChildAt(1) as? WebView)?.loadUrl("https://lens.google.com/")
-                      }
-                  })
 
                   header.addView(Button(this).apply {
                       text = "X"
@@ -855,7 +916,14 @@ jobs:
                       settings.allowFileAccess = true
                       settings.userAgentString =
                           "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
-                      webViewClient = WebViewClient()
+                      webViewClient = object : WebViewClient() {
+                          override fun onPageFinished(view: WebView?, url: String?) {
+                              super.onPageFinished(view, url)
+                              handler.post {
+                                  statusText.text = "Hasil Pencarian (geser / tarik sudut)"
+                              }
+                          }
+                      }
                       webChromeClient = object : WebChromeClient() {
                           override fun onShowFileChooser(
                               webView: WebView?,
@@ -870,6 +938,11 @@ jobs:
                               return false
                           }
                       }
+                      val loadingHtml = "<html><body style='margin:0;padding:14px;font-family:sans-serif;background:#f8fafc;color:#0f172a;text-align:center;'>" +
+                          "<img src='data:image/jpeg;base64," + cropBase64 + "' style='max-width:140px;max-height:110px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:10px;'/>" +
+                          "<div style='font-size:13px;font-weight:600;color:#334155;'>Mencari hasil &amp; jawaban...</div>" +
+                          "</body></html>"
+                      loadDataWithBaseURL(null, loadingHtml, "text/html", "UTF-8", null)
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
                   }
 
