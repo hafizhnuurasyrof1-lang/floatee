@@ -150,7 +150,7 @@ jobs:
           cat > app/src/main/res/values/strings.xml <<'ZZEOFZZ'
           <resources>
               <string name="app_name">Ask AI Float</string>
-              <string name="accessibility_description">Menampilkan tombol melayang dan otomatis mencari hasil crop layar di jendela mengambang yang bisa diatur lebar dan tingginya.</string>
+              <string name="accessibility_description">Menampilkan tombol melayang dan membuka hasil crop layar di jendela mengambang yang bisa digeser serta diatur ukurannya.</string>
           </resources>
           ZZEOFZZ
 
@@ -387,7 +387,7 @@ jobs:
                       textSize = 24f
                   })
                   root.addView(TextView(this).apply {
-                      text = "Ketuk tombol melayang, lingkari area layar, lalu jendela mengambang otomatis mencari hasilnya. Tarik sudut kanan bawah jendela atau atur slider di bawah untuk mengubah lebar dan tinggi."
+                      text = "Ketuk tombol melayang, lingkari area layar, lalu hasil crop tampil di jendela mengambang yang bisa digeser dan diatur ukurannya."
                       setPadding(0, dp(8), 0, dp(8))
                   })
 
@@ -486,19 +486,16 @@ jobs:
 
           import android.accessibilityservice.AccessibilityService
           import android.annotation.SuppressLint
-          import android.app.ActivityOptions
-          import android.content.ClipData
           import android.content.Intent
           import android.content.SharedPreferences
           import android.graphics.Bitmap
           import android.graphics.Color
           import android.graphics.PixelFormat
-          import android.graphics.Rect
           import android.graphics.drawable.GradientDrawable
           import android.net.Uri
-          import android.os.Build
           import android.os.Handler
           import android.os.Looper
+          import android.util.Base64
           import android.view.Display
           import android.view.Gravity
           import android.view.HapticFeedbackConstants
@@ -517,6 +514,7 @@ jobs:
           import android.widget.LinearLayout
           import android.widget.TextView
           import android.widget.Toast
+          import java.io.ByteArrayOutputStream
           import java.io.File
           import java.io.FileOutputStream
           import kotlin.math.abs
@@ -697,7 +695,7 @@ jobs:
                   root.addView(
                       SelectView(this, shot) { crop ->
                           removeSelector()
-                          processCropAndSearch(crop)
+                          processCropAndShowFloating(crop)
                       },
                       FrameLayout.LayoutParams(
                           ViewGroup.LayoutParams.MATCH_PARENT,
@@ -750,7 +748,7 @@ jobs:
                   selector = null
               }
 
-              private fun processCropAndSearch(crop: Bitmap) {
+              private fun processCropAndShowFloating(crop: Bitmap) {
                   val uri: Uri? = try {
                       val dir = File(cacheDir, "shots").apply { mkdirs() }
                       dir.listFiles()?.forEach { it.delete() }
@@ -762,49 +760,17 @@ jobs:
                   }
                   latestCropUri = uri
 
-                  val webView = showFloatingSearchWindow(uri)
-                  webView.loadUrl("https://lens.google.com/")
+                  val baos = ByteArrayOutputStream()
+                  crop.compress(Bitmap.CompressFormat.PNG, 100, baos)
+                  val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
 
-                  if (uri != null) {
-                      handler.postDelayed({ sendToLensApp(uri) }, 180)
-                  }
-              }
-
-              private fun sendToLensApp(uri: Uri) {
-                  val (sw, sh) = screenSize()
-                  val options = ActivityOptions.makeBasic()
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                      options.setLaunchBounds(
-                          Rect(
-                              (sw * 0.06f).toInt(),
-                              (sh * 0.22f).toInt(),
-                              (sw * 0.94f).toInt(),
-                              (sh * 0.90f).toInt()
-                          )
-                      )
-                  }
-                  val send = Intent(Intent.ACTION_SEND).apply {
-                      type = "image/png"
-                      putExtra(Intent.EXTRA_STREAM, uri)
-                      clipData = ClipData.newRawUri("crop", uri)
-                      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                  }
-                  val lens = Intent(send).apply {
-                      setClassName(
-                          "com.google.android.googlequicksearchbox",
-                          "com.google.android.apps.search.lens.LensShareEntryPointActivity"
-                      )
-                  }
-                  try {
-                      startActivity(lens, options.toBundle())
-                  } catch (_: Exception) {
-                      runCatching {
-                          startActivity(
-                              Intent.createChooser(send, "Buka di Google Lens")
-                                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                          )
-                      }
-                  }
+                  val webView = showFloatingWindow(uri)
+                  val html = "<html><body style='margin:0;padding:14px;font-family:sans-serif;background:#f8fafc;color:#0f172a;text-align:center;'>" +
+                      "<div style='font-size:13px;font-weight:600;margin-bottom:10px;'>Area Terpilih (Jendela Mengambang)</div>" +
+                      "<img src='data:image/png;base64," + b64 + "' style='max-width:100%;max-height:58vh;border-radius:10px;border:1px solid #cbd5e1;'/>" +
+                      "<div style='margin-top:12px;font-size:12px;color:#475569;'>Geser header untuk memindahkan atau tarik sudut kanan bawah untuk mengubah ukuran.</div>" +
+                      "</body></html>"
+                  webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
               }
 
               private fun applySavedWindowSize() {
@@ -822,7 +788,7 @@ jobs:
               }
 
               @SuppressLint("ClickableViewAccessibility", "SetJavaScriptEnabled")
-              private fun showFloatingSearchWindow(uri: Uri?): WebView {
+              private fun showFloatingWindow(uri: Uri?): WebView {
                   removeFloatingWindow()
 
                   val (sw, sh) = screenSize()
@@ -857,7 +823,7 @@ jobs:
                   }
 
                   val statusText = TextView(this).apply {
-                      text = "Mencari jawaban..."
+                      text = "Jendela Mengambang"
                       setTextColor(Color.WHITE)
                       textSize = 12f
                       maxLines = 1
@@ -866,14 +832,15 @@ jobs:
 
                   header.addView(statusText)
 
-                  if (uri != null) {
-                      header.addView(Button(this).apply {
-                          text = "Lens App"
-                          textSize = 11f
-                          isAllCaps = false
-                          setOnClickListener { sendToLensApp(uri) }
-                      })
-                  }
+                  header.addView(Button(this).apply {
+                      text = "Lens"
+                      textSize = 11f
+                      isAllCaps = false
+                      setOnClickListener {
+                          statusText.text = "Google Lens"
+                          (container.getChildAt(1) as? WebView)?.loadUrl("https://lens.google.com/")
+                      }
+                  })
 
                   header.addView(Button(this).apply {
                       text = "X"
@@ -888,14 +855,7 @@ jobs:
                       settings.allowFileAccess = true
                       settings.userAgentString =
                           "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
-                      webViewClient = object : WebViewClient() {
-                          override fun onPageFinished(view: WebView?, url: String?) {
-                              super.onPageFinished(view, url)
-                              handler.post {
-                                  statusText.text = "Hasil Pencarian (geser header / tarik sudut)"
-                              }
-                          }
-                      }
+                      webViewClient = WebViewClient()
                       webChromeClient = object : WebChromeClient() {
                           override fun onShowFileChooser(
                               webView: WebView?,
