@@ -24,7 +24,7 @@ jobs:
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/xml
 
-          cat > settings.gradle.kts <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > settings.gradle.kts
           pluginManagement {
               repositories {
                   google()
@@ -43,21 +43,21 @@ jobs:
           include(":app")
           ZZEOFZZ
 
-          cat > build.gradle.kts <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > build.gradle.kts
           plugins {
               id("com.android.application") version "8.5.2" apply false
               id("org.jetbrains.kotlin.android") version "1.9.24" apply false
           }
           ZZEOFZZ
 
-          cat > gradle.properties <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > gradle.properties
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           android.useAndroidX=true
           android.nonTransitiveRClass=true
           kotlin.code.style=official
           ZZEOFZZ
 
-          cat > app/build.gradle.kts <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/build.gradle.kts
           plugins {
               id("com.android.application")
               id("org.jetbrains.kotlin.android")
@@ -89,7 +89,7 @@ jobs:
           }
           ZZEOFZZ
 
-          cat > app/src/main/AndroidManifest.xml <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -126,7 +126,7 @@ jobs:
           </manifest>
           ZZEOFZZ
 
-          cat > app/src/main/res/drawable/ic_logo.xml <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/res/drawable/ic_logo.xml
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="48dp"
               android:height="48dp"
@@ -141,14 +141,14 @@ jobs:
           </vector>
           ZZEOFZZ
 
-          cat > app/src/main/res/values/strings.xml <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/res/values/strings.xml
           <resources>
               <string name="app_name">Ask AI Float</string>
               <string name="accessibility_description">Menampilkan tombol melayang, mengambil area layar yang dilingkari, dan menampilkan jawaban AI di jendela mengambang yang bisa digeser serta diatur lebar dan tingginya.</string>
           </resources>
           ZZEOFZZ
 
-          cat > app/src/main/res/xml/accessibility_service_config.xml <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/res/xml/accessibility_service_config.xml
           <?xml version="1.0" encoding="utf-8"?>
           <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
               android:accessibilityEventTypes="typeWindowStateChanged"
@@ -159,7 +159,7 @@ jobs:
               android:notificationTimeout="100" />
           ZZEOFZZ
 
-          cat > app/src/main/java/com/example/askai/Prefs.kt <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/java/com/example/askai/Prefs.kt
           package com.example.askai
 
           import android.content.Context
@@ -189,7 +189,7 @@ jobs:
           fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
           ZZEOFZZ
 
-          cat > app/src/main/java/com/example/askai/MarkdownFormatter.kt <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/java/com/example/askai/MarkdownFormatter.kt
           package com.example.askai
 
           import android.graphics.Typeface
@@ -315,7 +315,7 @@ jobs:
           }
           ZZEOFZZ
 
-          cat > app/src/main/java/com/example/askai/GripView.kt <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/java/com/example/askai/GripView.kt
           package com.example.askai
 
           import android.content.Context
@@ -345,7 +345,7 @@ jobs:
           }
           ZZEOFZZ
 
-          cat > app/src/main/java/com/example/askai/SelectView.kt <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/java/com/example/askai/SelectView.kt
           package com.example.askai
 
           import android.content.Context
@@ -439,7 +439,7 @@ jobs:
           }
           ZZEOFZZ
 
-          cat > app/src/main/java/com/example/askai/MainActivity.kt <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/java/com/example/askai/MainActivity.kt
           package com.example.askai
 
           import android.app.Activity
@@ -608,7 +608,7 @@ jobs:
           }
           ZZEOFZZ
 
-          cat > app/src/main/java/com/example/askai/AskAccessibilityService.kt <<'ZZEOFZZ'
+          cat <<'ZZEOFZZ' > app/src/main/java/com/example/askai/AskAccessibilityService.kt
           package com.example.askai
 
           import android.accessibilityservice.AccessibilityService
