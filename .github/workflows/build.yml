@@ -1100,7 +1100,7 @@ jobs:
           ZZEOFZZ
 
       - name: Build APK
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon --console=plain
 
       - name: Publish release
         env:
@@ -1111,4 +1111,3 @@ jobs:
           cp "$APK_PATH" AskAIFloat.apk
           TAG="v${{ github.run_number }}-${{ github.run_attempt }}"
           gh release create "$TAG" AskAIFloat.apk --title "Ask AI Float $TAG" --notes "APK debug"
-
