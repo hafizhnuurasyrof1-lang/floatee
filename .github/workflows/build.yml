@@ -189,6 +189,132 @@ jobs:
           fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
           ZZEOFZZ
 
+          cat > app/src/main/java/com/example/askai/MarkdownFormatter.kt <<'ZZEOFZZ'
+          package com.example.askai
+
+          import android.graphics.Typeface
+          import android.text.Spannable
+          import android.text.SpannableStringBuilder
+          import android.text.style.RelativeSizeSpan
+          import android.text.style.StyleSpan
+          import android.text.style.TypefaceSpan
+
+          object MarkdownFormatter {
+
+              fun format(raw: String): CharSequence {
+                  val normalized = raw.replace("
+", "
+")
+                  val out = SpannableStringBuilder()
+                  val lines = normalized.split("
+")
+
+                  lines.forEachIndexed { idx, line ->
+                      var current = line
+                      var headingScale: Float? = null
+
+                      when {
+                          current.startsWith("### ") -> {
+                              headingScale = 1.12f
+                              current = current.removePrefix("### ")
+                          }
+                          current.startsWith("## ") -> {
+                              headingScale = 1.22f
+                              current = current.removePrefix("## ")
+                          }
+                          current.startsWith("# ") -> {
+                              headingScale = 1.32f
+                              current = current.removePrefix("# ")
+                          }
+                          current.startsWith("- ") || current.startsWith("* ") -> {
+                              current = "• " + current.substring(2)
+                          }
+                      }
+
+                      val startLine = out.length
+                      appendInline(out, current)
+                      val endLine = out.length
+
+                      if (headingScale != null && endLine > startLine) {
+                          out.setSpan(
+                              RelativeSizeSpan(headingScale),
+                              startLine,
+                              endLine,
+                              Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                          )
+                          out.setSpan(
+                              StyleSpan(Typeface.BOLD),
+                              startLine,
+                              endLine,
+                              Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                          )
+                      }
+
+                      if (idx < lines.lastIndex) {
+                          out.append("
+")
+                      }
+                  }
+                  return out
+              }
+
+              private fun appendInline(target: SpannableStringBuilder, text: String) {
+                  var i = 0
+                  while (i < text.length) {
+                      when {
+                          text.startsWith("**", i) -> {
+                              val end = text.indexOf("**", i + 2)
+                              if (end > i + 2) {
+                                  val s = target.length
+                                  appendInline(target, text.substring(i + 2, end))
+                                  target.setSpan(
+                                      StyleSpan(Typeface.BOLD),
+                                      s,
+                                      target.length,
+                                      Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                                  )
+                                  i = end + 2
+                                  continue
+                              }
+                          }
+                          text[i] == '`' && !text.startsWith("```", i) -> {
+                              val end = text.indexOf('`', i + 1)
+                              if (end > i + 1) {
+                                  val s = target.length
+                                  target.append(text.substring(i + 1, end))
+                                  target.setSpan(
+                                      TypefaceSpan("monospace"),
+                                      s,
+                                      target.length,
+                                      Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                                  )
+                                  i = end + 1
+                                  continue
+                              }
+                          }
+                          text[i] == '*' -> {
+                              val end = text.indexOf('*', i + 1)
+                              if (end > i + 1) {
+                                  val s = target.length
+                                  target.append(text.substring(i + 1, end))
+                                  target.setSpan(
+                                      StyleSpan(Typeface.ITALIC),
+                                      s,
+                                      target.length,
+                                      Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                                  )
+                                  i = end + 1
+                                  continue
+                              }
+                          }
+                      }
+                      target.append(text[i])
+                      i++
+                  }
+              }
+          }
+          ZZEOFZZ
+
           cat > app/src/main/java/com/example/askai/GripView.kt <<'ZZEOFZZ'
           package com.example.askai
 
@@ -990,7 +1116,7 @@ jobs:
                       handler.post {
                           result.onSuccess { text ->
                               history.put(JSONObject().put("role", "model").put("content", text))
-                              answerView?.text = text
+                              answerView?.text = MarkdownFormatter.format(text)
                           }.onFailure { e ->
                               history.remove(history.length() - 1)
                               answerView?.text = "Error: ${e.message}"
