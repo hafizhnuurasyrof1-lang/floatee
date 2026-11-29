@@ -2,7 +2,7 @@ name: Build APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, master]
 permissions:
   contents: write
 jobs:
@@ -19,8 +19,45 @@ jobs:
           gradle-version: 8.7
       - name: Tulis file project
         run: |
-          mkdir -p "$(dirname 'app/build.gradle.kts')"
-          cat > 'app/build.gradle.kts' <<'ZZEOFZZ'
+          mkdir -p app/src/main/java/com/example/askai
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
+
+          cat > settings.gradle.kts <<'ZZEOFZZ'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "FloateeAI"
+          include(":app")
+          ZZEOFZZ
+
+          cat > build.gradle.kts <<'ZZEOFZZ'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          ZZEOFZZ
+
+          cat > gradle.properties <<'ZZEOFZZ'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          ZZEOFZZ
+
+          cat > app/build.gradle.kts <<'ZZEOFZZ'
           plugins {
               id("com.android.application")
               id("org.jetbrains.kotlin.android")
@@ -32,32 +69,31 @@ jobs:
 
               defaultConfig {
                   applicationId = "com.example.askai"
-                  minSdk = 26
+                  minSdk = 30
                   targetSdk = 34
                   versionCode = 1
                   versionName = "1.0"
               }
               buildTypes {
-                  release { isMinifyEnabled = false }
+                  release {
+                      isMinifyEnabled = false
+                  }
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
               }
-              kotlinOptions { jvmTarget = "17" }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
           }
           ZZEOFZZ
-          mkdir -p "$(dirname 'app/src/main/AndroidManifest.xml')"
-          cat > 'app/src/main/AndroidManifest.xml' <<'ZZEOFZZ'
+
+          cat > app/src/main/AndroidManifest.xml <<'ZZEOFZZ'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
               <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
               <application
                   android:allowBackup="true"
@@ -75,18 +111,85 @@ jobs:
                   </activity>
 
                   <service
-                      android:name=".OverlayService"
-                      android:exported="false"
-                      android:foregroundServiceType="specialUse|mediaProjection">
-                      <property
-                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                          android:value="floating_ai_assistant_bubble" />
+                      android:name=".AskAccessibilityService"
+                      android:exported="true"
+                      android:label="@string/app_name"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
                   </service>
               </application>
           </manifest>
           ZZEOFZZ
-          mkdir -p "$(dirname 'app/src/main/java/com/example/askai/GripView.kt')"
-          cat > 'app/src/main/java/com/example/askai/GripView.kt' <<'ZZEOFZZ'
+
+          cat > app/src/main/res/drawable/ic_logo.xml <<'ZZEOFZZ'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp"
+              android:height="48dp"
+              android:viewportWidth="48"
+              android:viewportHeight="48">
+              <path
+                  android:fillColor="#6C5CE7"
+                  android:pathData="M24,24m-23,0a23,23 0,1 1,46 0a23,23 0,1 1,-46 0" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M24,10L27.5,20.5L38,24L27.5,27.5L24,38L20.5,27.5L10,24L20.5,20.5Z" />
+          </vector>
+          ZZEOFZZ
+
+          cat > app/src/main/res/values/strings.xml <<'ZZEOFZZ'
+          <resources>
+              <string name="app_name">Ask AI Float</string>
+              <string name="accessibility_description">Menampilkan tombol melayang, mengambil area layar yang dilingkari, dan menampilkan jawaban AI di jendela mengambang yang bisa digeser serta diatur lebar dan tingginya.</string>
+          </resources>
+          ZZEOFZZ
+
+          cat > app/src/main/res/xml/accessibility_service_config.xml <<'ZZEOFZZ'
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagDefault"
+              android:canTakeScreenshot="true"
+              android:description="@string/accessibility_description"
+              android:notificationTimeout="100" />
+          ZZEOFZZ
+
+          cat > app/src/main/java/com/example/askai/Prefs.kt <<'ZZEOFZZ'
+          package com.example.askai
+
+          import android.content.Context
+
+          object Prefs {
+              const val NAME = "settings"
+              const val API_KEY = "api_key"
+              const val MODEL = "model"
+              const val SIZE_DP = "size_dp"
+              const val OPACITY = "opacity"
+              const val POS_X = "pos_x"
+              const val POS_Y = "pos_y"
+              const val PANEL_W = "panel_w"
+              const val PANEL_H = "panel_h"
+              const val PANEL_X = "panel_x"
+              const val PANEL_Y = "panel_y"
+
+              const val DEFAULT_MODEL = "gemini-flash-latest"
+              const val DEFAULT_SIZE = 56
+              const val DEFAULT_OPACITY = 90
+              const val MIN_SIZE = 32
+              const val MAX_SIZE = 140
+              const val MIN_OPACITY = 0
+              const val MAX_OPACITY = 100
+          }
+
+          fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+          ZZEOFZZ
+
+          cat > app/src/main/java/com/example/askai/GripView.kt <<'ZZEOFZZ'
           package com.example.askai
 
           import android.content.Context
@@ -95,11 +198,11 @@ jobs:
           import android.graphics.Paint
           import android.view.View
 
-          /** Pegangan kecil bergaris diagonal di pojok kanan bawah jendela untuk mengubah lebar & tinggi. */
+          /** Pegangan di pojok kanan bawah jendela mengambang untuk mengubah lebar dan tinggi. */
           class GripView(context: Context) : View(context) {
 
               private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                  color = Color.argb(200, 108, 92, 231)
+                  color = Color.argb(210, 108, 92, 231)
                   strokeWidth = context.dp(2.5.toInt()).toFloat().coerceAtLeast(context.dp(2).toFloat())
                   strokeCap = Paint.Cap.ROUND
               }
@@ -115,17 +218,109 @@ jobs:
               }
           }
           ZZEOFZZ
-          mkdir -p "$(dirname 'app/src/main/java/com/example/askai/MainActivity.kt')"
-          cat > 'app/src/main/java/com/example/askai/MainActivity.kt' <<'ZZEOFZZ'
+
+          cat > app/src/main/java/com/example/askai/SelectView.kt <<'ZZEOFZZ'
           package com.example.askai
 
-          import android.Manifest
+          import android.content.Context
+          import android.graphics.Bitmap
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.Path
+          import android.graphics.RectF
+          import android.view.MotionEvent
+          import android.view.View
+          import kotlin.math.max
+          import kotlin.math.min
+
+          class SelectView(
+              context: Context,
+              private val shot: Bitmap,
+              private val onSelected: (Bitmap) -> Unit
+          ) : View(context) {
+
+              private val path = Path()
+              private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                  style = Paint.Style.STROKE
+                  strokeWidth = context.dp(9).toFloat()
+                  color = Color.argb(120, 108, 92, 231)
+                  strokeCap = Paint.Cap.ROUND
+                  strokeJoin = Paint.Join.ROUND
+              }
+              private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                  style = Paint.Style.STROKE
+                  strokeWidth = context.dp(3).toFloat()
+                  color = Color.WHITE
+                  strokeCap = Paint.Cap.ROUND
+                  strokeJoin = Paint.Join.ROUND
+              }
+              private val scrim = Paint().apply { color = Color.argb(90, 0, 0, 0) }
+
+              private var minX = 0f
+              private var minY = 0f
+              private var maxX = 0f
+              private var maxY = 0f
+
+              override fun onDraw(canvas: Canvas) {
+                  canvas.drawBitmap(shot, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), null)
+                  canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
+                  canvas.drawPath(path, glow)
+                  canvas.drawPath(path, line)
+              }
+
+              override fun onTouchEvent(e: MotionEvent): Boolean {
+                  when (e.action) {
+                      MotionEvent.ACTION_DOWN -> {
+                          path.reset()
+                          path.moveTo(e.x, e.y)
+                          minX = e.x
+                          maxX = e.x
+                          minY = e.y
+                          maxY = e.y
+                          invalidate()
+                      }
+                      MotionEvent.ACTION_MOVE -> {
+                          path.lineTo(e.x, e.y)
+                          minX = min(minX, e.x)
+                          maxX = max(maxX, e.x)
+                          minY = min(minY, e.y)
+                          maxY = max(maxY, e.y)
+                          invalidate()
+                      }
+                      MotionEvent.ACTION_UP -> {
+                          val pad = context.dp(12)
+                          val l = max(0f, minX - pad)
+                          val t = max(0f, minY - pad)
+                          val r = min(width.toFloat(), maxX + pad)
+                          val b = min(height.toFloat(), maxY + pad)
+                          if (r - l < context.dp(24) || b - t < context.dp(24)) {
+                              path.reset()
+                              invalidate()
+                          } else {
+                              val sx = shot.width.toFloat() / width
+                              val sy = shot.height.toFloat() / height
+                              val x = (l * sx).toInt().coerceIn(0, shot.width - 1)
+                              val y = (t * sy).toInt().coerceIn(0, shot.height - 1)
+                              val w = ((r - l) * sx).toInt().coerceIn(1, shot.width - x)
+                              val h = ((b - t) * sy).toInt().coerceIn(1, shot.height - y)
+                              onSelected(Bitmap.createBitmap(shot, x, y, w, h))
+                          }
+                      }
+                  }
+                  return true
+              }
+          }
+          ZZEOFZZ
+
+          cat > app/src/main/java/com/example/askai/MainActivity.kt <<'ZZEOFZZ'
+          package com.example.askai
+
           import android.app.Activity
+          import android.content.ComponentName
           import android.content.Intent
           import android.content.SharedPreferences
-          import android.media.projection.MediaProjectionManager
           import android.net.Uri
-          import android.os.Build
           import android.os.Bundle
           import android.provider.Settings
           import android.text.Editable
@@ -133,12 +328,20 @@ jobs:
           import android.text.TextWatcher
           import android.view.Gravity
           import android.view.View
-          import android.widget.*
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.FrameLayout
+          import android.widget.ImageView
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.SeekBar
+          import android.widget.TextView
 
           class MainActivity : Activity() {
 
               private lateinit var prefs: SharedPreferences
               private lateinit var preview: ImageView
+              private lateinit var status: TextView
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -154,13 +357,30 @@ jobs:
                       textSize = 24f
                   })
 
-                  // --- API key & model ---
+                  status = TextView(this).apply {
+                      textSize = 15f
+                      setPadding(0, dp(8), 0, dp(8))
+                  }
+                  root.addView(status)
+
+                  root.addView(Button(this).apply {
+                      text = "1. Buka pengaturan aksesibilitas"
+                      setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                  })
+                  root.addView(Button(this).apply {
+                      text = "Jika tombol aksesibilitas abu-abu: info aplikasi"
+                      setOnClickListener {
+                          startActivity(
+                              Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                          )
+                      }
+                  })
+
                   root.addView(label("API key (Google Gemini)"))
                   root.addView(textField(Prefs.API_KEY, "", password = true, hint = "AIza..."))
                   root.addView(label("Model"))
                   root.addView(textField(Prefs.MODEL, Prefs.DEFAULT_MODEL, hint = Prefs.DEFAULT_MODEL))
 
-                  // --- Preview ---
                   preview = ImageView(this).apply { setImageResource(R.drawable.ic_logo) }
                   val previewBox = FrameLayout(this).apply {
                       minimumHeight = dp(Prefs.MAX_SIZE + 16)
@@ -174,27 +394,34 @@ jobs:
                   val defPanelW = prefs.getInt(Prefs.PANEL_W, (screenW * 0.92f).toInt()).coerceIn(dp(240), maxPanelW)
                   val defPanelH = prefs.getInt(Prefs.PANEL_H, dp(420)).coerceIn(dp(220), maxPanelH)
 
-                  // --- Sliders ---
-                  root.addView(slider("Ukuran logo", Prefs.MIN_SIZE, Prefs.MAX_SIZE, Prefs.SIZE_DP, Prefs.DEFAULT_SIZE, " dp"))
-                  root.addView(slider("Opacity logo", Prefs.MIN_OPACITY, Prefs.MAX_OPACITY, Prefs.OPACITY, Prefs.DEFAULT_OPACITY, " %"))
-                  root.addView(slider("Lebar jendela", dp(240), maxPanelW, Prefs.PANEL_W, defPanelW, " px"))
-                  root.addView(slider("Tinggi jendela", dp(220), maxPanelH, Prefs.PANEL_H, defPanelH, " px"))
+                  root.addView(slider("Ukuran logo", Prefs.MIN_SIZE, Prefs.MAX_SIZE, Prefs.SIZE_DP, Prefs.DEFAULT_SIZE, " dp", true))
+                  root.addView(slider("Opacity logo", Prefs.MIN_OPACITY, Prefs.MAX_OPACITY, Prefs.OPACITY, Prefs.DEFAULT_OPACITY, " %", true))
+                  root.addView(slider("Lebar jendela", dp(240), maxPanelW, Prefs.PANEL_W, defPanelW, " px", false))
+                  root.addView(slider("Tinggi jendela", dp(220), maxPanelH, Prefs.PANEL_H, defPanelH, " px", false))
                   root.addView(previewBox)
                   updatePreview()
 
-                  // --- Start / Stop ---
-                  val start = Button(this).apply {
-                      text = "Aktifkan tombol melayang"
-                      setOnClickListener { startOverlay() }
-                  }
-                  val stop = Button(this).apply {
-                      text = "Matikan"
-                      setOnClickListener { stopService(Intent(this@MainActivity, OverlayService::class.java)) }
-                  }
-                  root.addView(start)
-                  root.addView(stop)
-
                   setContentView(ScrollView(this).apply { addView(root) })
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  status.text = if (isServiceEnabled()) {
+                      "Status: AKTIF. Tombol melayang tampil lewat Aksesibilitas."
+                  } else {
+                      "Status: belum aktif. Nyalakan Ask AI Float di pengaturan aksesibilitas."
+                  }
+              }
+
+              private fun isServiceEnabled(): Boolean {
+                  val enabled = Settings.Secure.getString(
+                      contentResolver,
+                      Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                  ) ?: return false
+                  val cn = ComponentName(this, AskAccessibilityService::class.java)
+                  return enabled.split(':').any {
+                      it.equals(cn.flattenToString(), true) || it.equals(cn.flattenToShortString(), true)
+                  }
               }
 
               private fun label(t: String) = TextView(this).apply {
@@ -220,7 +447,7 @@ jobs:
                       })
                   }
 
-              private fun slider(title: String, min: Int, max: Int, key: String, def: Int, suffix: String): View {
+              private fun slider(title: String, min: Int, max: Int, key: String, def: Int, suffix: String, refreshIcon: Boolean): View {
                   val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                   val value = prefs.getInt(key, def).coerceIn(min, max)
                   val tv = TextView(this).apply {
@@ -234,8 +461,8 @@ jobs:
                           override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                               val v = p + min
                               tv.text = "$title: $v$suffix"
-                              prefs.edit().putInt(key, v).apply()   // service updates live
-                              updatePreview()
+                              prefs.edit().putInt(key, v).apply()
+                              if (refreshIcon) updatePreview()
                           }
                           override fun onStartTrackingTouch(s: SeekBar?) {}
                           override fun onStopTrackingTouch(s: SeekBar?) {}
@@ -252,86 +479,40 @@ jobs:
                   preview.layoutParams = FrameLayout.LayoutParams(dp(size), dp(size), Gravity.CENTER)
                   preview.alpha = op / 100f
               }
-
-              private fun startOverlay() {
-                  if (!Settings.canDrawOverlays(this)) {
-                      Toast.makeText(this, "Izinkan \"Tampil di atas aplikasi lain\" dulu", Toast.LENGTH_LONG).show()
-                      startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-                      return
-                  }
-                  if (Build.VERSION.SDK_INT >= 33 &&
-                      checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                  ) {
-                      requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-                  }
-                  if (prefs.getString(Prefs.API_KEY, "").isNullOrBlank()) {
-                      Toast.makeText(this, "Isi API key dulu", Toast.LENGTH_SHORT).show()
-                      return
-                  }
-                  // Minta izin rekam layar (dibutuhkan untuk fitur lingkari layar).
-                  Toast.makeText(
-                      this,
-                      "Pilih \"Seluruh layar\" lalu \"Mulai sekarang\"",
-                      Toast.LENGTH_LONG
-                  ).show()
-                  val mpm = getSystemService(MediaProjectionManager::class.java)
-                  startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURE)
-              }
-
-              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-                  super.onActivityResult(requestCode, resultCode, data)
-                  if (requestCode != REQ_CAPTURE) return
-                  val i = Intent(this, OverlayService::class.java)
-                  if (resultCode == RESULT_OK && data != null) {
-                      i.putExtra(OverlayService.EXTRA_CODE, resultCode)
-                      i.putExtra(OverlayService.EXTRA_DATA, data)
-                      Toast.makeText(this, "Aktif. Ketuk tombol melayang lalu lingkari layar", Toast.LENGTH_LONG).show()
-                  } else {
-                      Toast.makeText(this, "Tanpa izin rekam layar, fitur lingkari tidak aktif (hanya mode ketik)", Toast.LENGTH_LONG).show()
-                  }
-                  startForegroundService(i)
-              }
-
-              companion object {
-                  private const val REQ_CAPTURE = 100
-              }
           }
           ZZEOFZZ
-          mkdir -p "$(dirname 'app/src/main/java/com/example/askai/OverlayService.kt')"
-          cat > 'app/src/main/java/com/example/askai/OverlayService.kt' <<'ZZEOFZZ'
+
+          cat > app/src/main/java/com/example/askai/AskAccessibilityService.kt <<'ZZEOFZZ'
           package com.example.askai
 
-          import android.app.Notification
-          import android.app.NotificationChannel
-          import android.app.NotificationManager
-          import android.app.Service
+          import android.accessibilityservice.AccessibilityService
+          import android.annotation.SuppressLint
           import android.content.Intent
           import android.content.SharedPreferences
-          import android.content.pm.ServiceInfo
           import android.graphics.Bitmap
           import android.graphics.Color
           import android.graphics.PixelFormat
           import android.graphics.drawable.GradientDrawable
-          import android.hardware.display.DisplayManager
-          import android.hardware.display.VirtualDisplay
-          import android.media.Image
-          import android.media.ImageReader
-          import android.media.projection.MediaProjection
-          import android.media.projection.MediaProjectionManager
-          import android.os.Build
           import android.os.Handler
-          import android.os.IBinder
           import android.os.Looper
           import android.text.InputType
           import android.util.Base64
-          import android.util.DisplayMetrics
+          import android.view.Display
           import android.view.Gravity
           import android.view.HapticFeedbackConstants
           import android.view.MotionEvent
           import android.view.View
           import android.view.ViewGroup
           import android.view.WindowManager
-          import android.widget.*
+          import android.view.accessibility.AccessibilityEvent
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.FrameLayout
+          import android.widget.ImageView
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+          import android.widget.Toast
           import org.json.JSONArray
           import org.json.JSONObject
           import java.io.ByteArrayOutputStream
@@ -339,17 +520,15 @@ jobs:
           import java.net.URL
           import kotlin.math.abs
 
-          class OverlayService : Service() {
+          class AskAccessibilityService : AccessibilityService() {
 
               companion object {
-                  const val EXTRA_CODE = "projection_code"
-                  const val EXTRA_DATA = "projection_data"
                   private const val DEFAULT_QUESTION =
                       "Jelaskan dan identifikasi apa yang ada di gambar ini. Jawab singkat dalam bahasa Indonesia."
               }
 
-              private lateinit var wm: WindowManager
-              private lateinit var prefs: SharedPreferences
+              private var wm: WindowManager? = null
+              private var prefs: SharedPreferences? = null
               private val handler = Handler(Looper.getMainLooper())
 
               private var bubble: ImageView? = null
@@ -361,176 +540,74 @@ jobs:
               private var selector: View? = null
               private val history = JSONArray()
 
-              // Screen capture
-              private var projection: MediaProjection? = null
-              private var imageReader: ImageReader? = null
-              private var virtualDisplay: VirtualDisplay? = null
-              private var lastImage: Image? = null
-              private val imageLock = Any()
-
-              // Strong reference is required, otherwise the listener gets garbage-collected.
               private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
                   if (key == Prefs.SIZE_DP || key == Prefs.OPACITY) applyBubbleStyle()
                   if (key == Prefs.PANEL_W || key == Prefs.PANEL_H) applyPanelSize()
               }
 
-              override fun onBind(intent: Intent?): IBinder? = null
-
-              override fun onCreate() {
-                  super.onCreate()
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  if (bubble != null) return
                   wm = getSystemService(WINDOW_SERVICE) as WindowManager
                   prefs = getSharedPreferences(Prefs.NAME, MODE_PRIVATE)
                   createBubble()
-                  prefs.registerOnSharedPreferenceChangeListener(prefListener)
+                  prefs?.registerOnSharedPreferenceChangeListener(prefListener)
               }
 
-              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-                  val data: Intent? = if (Build.VERSION.SDK_INT >= 33)
-                      intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
-                  else
-                      @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
-                  val code = intent?.getIntExtra(EXTRA_CODE, 0) ?: 0
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
-                  startAsForeground(withProjection = data != null)
-                  if (data != null) {
-                      runCatching { setupProjection(code, data) }
-                          .onFailure { toast("Gagal memulai tangkap layar: ${it.message}") }
-                  }
-                  return START_NOT_STICKY
+              override fun onInterrupt() {}
+
+              override fun onUnbind(intent: Intent?): Boolean {
+                  cleanup()
+                  return super.onUnbind(intent)
               }
 
               override fun onDestroy() {
-                  prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+                  cleanup()
+                  super.onDestroy()
+              }
+
+              private fun cleanup() {
+                  prefs?.unregisterOnSharedPreferenceChangeListener(prefListener)
                   closePanel()
                   removeSelector()
-                  releaseProjection()
-                  bubble?.let { runCatching { wm.removeView(it) } }
+                  bubble?.let { v -> runCatching { wm?.removeView(v) } }
                   bubble = null
-                  super.onDestroy()
               }
 
               private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
-              // ---------- Foreground notification ----------
-
-              private fun startAsForeground(withProjection: Boolean) {
-                  val channelId = "askai_overlay"
-                  val nm = getSystemService(NotificationManager::class.java)
-                  nm.createNotificationChannel(
-                      NotificationChannel(channelId, "Ask AI Float", NotificationManager.IMPORTANCE_LOW)
-                  )
-                  val n = Notification.Builder(this, channelId)
-                      .setSmallIcon(R.drawable.ic_logo)
-                      .setContentTitle("Ask AI Float aktif")
-                      .setContentText("Ketuk tombol melayang, lalu lingkari layar")
-                      .setOngoing(true)
-                      .build()
-                  if (Build.VERSION.SDK_INT >= 34) {
-                      var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                      if (withProjection) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-                      startForeground(1, n, type)
-                  } else if (Build.VERSION.SDK_INT >= 29 && withProjection) {
-                      startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-                  } else {
-                      startForeground(1, n)
-                  }
+              private fun screenSize(): Pair<Int, Int> {
+                  val b = wm!!.maximumWindowMetrics.bounds
+                  return Pair(b.width(), b.height())
               }
 
-              // ---------- Screen capture (MediaProjection) ----------
-
-              private data class Screen(val w: Int, val h: Int, val dpi: Int)
-
-              private fun screenSize(): Screen {
-                  return if (Build.VERSION.SDK_INT >= 30) {
-                      val b = wm.maximumWindowMetrics.bounds
-                      Screen(b.width(), b.height(), resources.configuration.densityDpi)
-                  } else {
-                      val dm = DisplayMetrics()
-                      @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(dm)
-                      Screen(dm.widthPixels, dm.heightPixels, dm.densityDpi)
-                  }
-              }
-
-              private fun setupProjection(code: Int, data: Intent) {
-                  releaseProjection()
-                  val mpm = getSystemService(MediaProjectionManager::class.java)
-                  val mp = mpm.getMediaProjection(code, data)
-                  // Android 14+ wajib mendaftarkan callback sebelum membuat VirtualDisplay.
-                  mp.registerCallback(object : MediaProjection.Callback() {
-                      override fun onStop() {
-                          handler.post { releaseProjection() }
-                      }
-                  }, handler)
-
-                  val s = screenSize()
-                  val reader = ImageReader.newInstance(s.w, s.h, PixelFormat.RGBA_8888, 3)
-                  reader.setOnImageAvailableListener({ r ->
-                      try {
-                          val img = r.acquireLatestImage()
-                          if (img != null) {
-                              synchronized(imageLock) {
-                                  lastImage?.close()
-                                  lastImage = img
-                              }
-                          }
-                      } catch (_: Exception) {
-                      }
-                  }, handler)
-                  virtualDisplay = mp.createVirtualDisplay(
-                      "askai-capture", s.w, s.h, s.dpi,
-                      DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                      reader.surface, null, handler
-                  )
-                  imageReader = reader
-                  projection = mp
-              }
-
-              private fun releaseProjection() {
-                  runCatching { virtualDisplay?.release() }
-                  virtualDisplay = null
-                  runCatching { imageReader?.close() }
-                  imageReader = null
-                  synchronized(imageLock) {
-                      runCatching { lastImage?.close() }
-                      lastImage = null
-                  }
-                  runCatching { projection?.stop() }
-                  projection = null
-              }
-
-              private fun imageToBitmap(img: Image): Bitmap {
-                  val plane = img.planes[0]
-                  val pixelStride = plane.pixelStride
-                  val rowPadding = plane.rowStride - pixelStride * img.width
-                  val full = Bitmap.createBitmap(
-                      img.width + rowPadding / pixelStride, img.height, Bitmap.Config.ARGB_8888
-                  )
-                  full.copyPixelsFromBuffer(plane.buffer)
-                  return if (rowPadding == 0) full else Bitmap.createBitmap(full, 0, 0, img.width, img.height)
-              }
-
-              // ---------- Floating bubble ----------
-
+              @SuppressLint("ClickableViewAccessibility")
               private fun createBubble() {
-                  val size = dp(prefs.getInt(Prefs.SIZE_DP, Prefs.DEFAULT_SIZE))
+                  val p = prefs!!
+                  val size = dp(p.getInt(Prefs.SIZE_DP, Prefs.DEFAULT_SIZE))
                   bubbleParams = WindowManager.LayoutParams(
-                      size, size,
-                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      size,
+                      size,
+                      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                       PixelFormat.TRANSLUCENT
                   ).apply {
                       gravity = Gravity.TOP or Gravity.START
-                      x = prefs.getInt(Prefs.POS_X, dp(16))
-                      y = prefs.getInt(Prefs.POS_Y, dp(200))
+                      x = p.getInt(Prefs.POS_X, dp(16))
+                      y = p.getInt(Prefs.POS_Y, dp(200))
                   }
 
                   val iv = ImageView(this).apply {
                       setImageResource(R.drawable.ic_logo)
-                      alpha = prefs.getInt(Prefs.OPACITY, Prefs.DEFAULT_OPACITY) / 100f
+                      alpha = p.getInt(Prefs.OPACITY, Prefs.DEFAULT_OPACITY) / 100f
                   }
 
-                  var startX = 0; var startY = 0
-                  var touchX = 0f; var touchY = 0f
+                  var startX = 0
+                  var startY = 0
+                  var touchX = 0f
+                  var touchY = 0f
                   var moved = false
                   var longPressed = false
                   val slop = dp(8)
@@ -543,8 +620,10 @@ jobs:
                   iv.setOnTouchListener { _, e ->
                       when (e.action) {
                           MotionEvent.ACTION_DOWN -> {
-                              startX = bubbleParams.x; startY = bubbleParams.y
-                              touchX = e.rawX; touchY = e.rawY
+                              startX = bubbleParams.x
+                              startY = bubbleParams.y
+                              touchX = e.rawX
+                              touchY = e.rawY
                               moved = false
                               longPressed = false
                               handler.postDelayed(longPress, 500)
@@ -557,18 +636,18 @@ jobs:
                                   handler.removeCallbacks(longPress)
                                   bubbleParams.x = startX + dx
                                   bubbleParams.y = startY + dy
-                                  wm.updateViewLayout(iv, bubbleParams)
+                                  wm?.updateViewLayout(iv, bubbleParams)
                               }
                           }
                           MotionEvent.ACTION_UP -> {
                               handler.removeCallbacks(longPress)
                               if (moved) {
-                                  prefs.edit()
+                                  p.edit()
                                       .putInt(Prefs.POS_X, bubbleParams.x)
                                       .putInt(Prefs.POS_Y, bubbleParams.y)
                                       .apply()
                               } else if (!longPressed) {
-                                  startCircle()   // ketuk = lingkari layar
+                                  startCircle()
                               }
                           }
                           MotionEvent.ACTION_CANCEL -> handler.removeCallbacks(longPress)
@@ -576,62 +655,75 @@ jobs:
                       true
                   }
 
-                  wm.addView(iv, bubbleParams)
+                  wm?.addView(iv, bubbleParams)
                   bubble = iv
               }
 
               private fun applyBubbleStyle() {
                   val iv = bubble ?: return
-                  val size = dp(prefs.getInt(Prefs.SIZE_DP, Prefs.DEFAULT_SIZE))
+                  val p = prefs ?: return
+                  val size = dp(p.getInt(Prefs.SIZE_DP, Prefs.DEFAULT_SIZE))
                   bubbleParams.width = size
                   bubbleParams.height = size
-                  iv.alpha = prefs.getInt(Prefs.OPACITY, Prefs.DEFAULT_OPACITY) / 100f
-                  wm.updateViewLayout(iv, bubbleParams)
+                  iv.alpha = p.getInt(Prefs.OPACITY, Prefs.DEFAULT_OPACITY) / 100f
+                  wm?.updateViewLayout(iv, bubbleParams)
               }
 
-              // ---------- Circle to ask ----------
-
               private fun startCircle() {
-                  if (projection == null) {
-                      toast("Izin rekam layar belum aktif. Aktifkan ulang dari app. Membuka mode ketik.")
-                      if (panel == null) openPanel()
-                      return
-                  }
                   if (selector != null) return
                   closePanel()
                   bubble?.visibility = View.INVISIBLE
-                  // Beri waktu agar bubble hilang dari frame sebelum layar diambil.
-                  handler.postDelayed({
-                      val bmp = synchronized(imageLock) {
-                          lastImage?.let { runCatching { imageToBitmap(it) }.getOrNull() }
+                  handler.postDelayed({ capture() }, 250)
+              }
+
+              private fun capture() {
+                  takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                      override fun onSuccess(result: ScreenshotResult) {
+                          val bmp: Bitmap? = try {
+                              val hb = result.hardwareBuffer
+                              val hw = Bitmap.wrapHardwareBuffer(hb, result.colorSpace)
+                              val sw = hw?.copy(Bitmap.Config.ARGB_8888, false)
+                              hw?.recycle()
+                              hb.close()
+                              sw
+                          } catch (_: Exception) {
+                              null
+                          }
+                          bubble?.visibility = View.VISIBLE
+                          if (bmp == null) {
+                              toast("Gagal membaca gambar layar. Coba lagi.")
+                          } else {
+                              showSelector(bmp)
+                          }
                       }
-                      bubble?.visibility = View.VISIBLE
-                      if (bmp == null) {
-                          toast("Gagal mengambil gambar layar. Coba lagi.")
-                      } else {
-                          showSelector(bmp)
+
+                      override fun onFailure(errorCode: Int) {
+                          bubble?.visibility = View.VISIBLE
+                          toast("Gagal mengambil layar (kode $errorCode). Coba lagi.")
                       }
-                  }, 300)
+                  })
               }
 
               private fun showSelector(shot: Bitmap) {
-                  val s = screenSize()
+                  val (sw, sh) = screenSize()
                   val root = FrameLayout(this)
                   root.addView(
                       SelectView(this, shot) { crop ->
                           removeSelector()
                           onCropped(crop)
                       },
-                      FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                      FrameLayout.LayoutParams(
+                          ViewGroup.LayoutParams.MATCH_PARENT,
+                          ViewGroup.LayoutParams.MATCH_PARENT
+                      )
                   )
                   val bar = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
-                      val bg = GradientDrawable().apply {
+                      background = GradientDrawable().apply {
                           setColor(Color.argb(200, 30, 30, 40))
                           cornerRadius = dp(24).toFloat()
                       }
-                      background = bg
                       setPadding(dp(16), dp(4), dp(8), dp(4))
                   }
                   bar.addView(TextView(this).apply {
@@ -647,30 +739,32 @@ jobs:
                   root.addView(
                       bar,
                       FrameLayout.LayoutParams(
-                          ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
+                          ViewGroup.LayoutParams.WRAP_CONTENT,
                           Gravity.TOP or Gravity.CENTER_HORIZONTAL
                       ).apply { topMargin = dp(48) }
                   )
 
                   val lp = WindowManager.LayoutParams(
-                      s.w, s.h,
-                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      sw,
+                      sh,
+                      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                              WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                              WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                          WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                       PixelFormat.TRANSLUCENT
                   ).apply { gravity = Gravity.TOP or Gravity.START }
-                  wm.addView(root, lp)
+                  wm?.addView(root, lp)
                   selector = root
               }
 
               private fun removeSelector() {
-                  selector?.let { runCatching { wm.removeView(it) } }
+                  selector?.let { v -> runCatching { wm?.removeView(v) } }
                   selector = null
               }
 
               private fun onCropped(crop: Bitmap) {
-                  while (history.length() > 0) history.remove(0)   // percakapan baru
+                  while (history.length() > 0) history.remove(0)
                   openPanel(crop)
                   ask(DEFAULT_QUESTION, bitmapToBase64(crop))
               }
@@ -679,15 +773,16 @@ jobs:
                   val scale = minOf(1f, 1024f / maxOf(b.width, b.height))
                   val s = if (scale < 1f)
                       Bitmap.createScaledBitmap(
-                          b, (b.width * scale).toInt().coerceAtLeast(1), (b.height * scale).toInt().coerceAtLeast(1), true
+                          b,
+                          (b.width * scale).toInt().coerceAtLeast(1),
+                          (b.height * scale).toInt().coerceAtLeast(1),
+                          true
                       )
                   else b
                   val bos = ByteArrayOutputStream()
                   s.compress(Bitmap.CompressFormat.JPEG, 85, bos)
                   return Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
               }
-
-              // ---------- Chat panel ----------
 
               private fun togglePanel() {
                   if (panel == null) openPanel() else closePanel()
@@ -703,34 +798,36 @@ jobs:
               }
 
               private fun savePanel(p: WindowManager.LayoutParams) {
-                  prefs.edit()
-                      .putInt(Prefs.PANEL_W, p.width)
-                      .putInt(Prefs.PANEL_H, p.height)
-                      .putInt(Prefs.PANEL_X, p.x)
-                      .putInt(Prefs.PANEL_Y, p.y)
-                      .apply()
+                  prefs?.edit()
+                      ?.putInt(Prefs.PANEL_W, p.width)
+                      ?.putInt(Prefs.PANEL_H, p.height)
+                      ?.putInt(Prefs.PANEL_X, p.x)
+                      ?.putInt(Prefs.PANEL_Y, p.y)
+                      ?.apply()
               }
 
               private fun applyPanelSize() {
                   val v = panel ?: return
                   val p = panelParams ?: return
-                  val s = screenSize()
+                  val (sw, sh) = screenSize()
                   val minW = dp(240)
                   val minH = dp(220)
-                  p.width = prefs.getInt(Prefs.PANEL_W, p.width).coerceIn(minW, maxOf(minW, s.w - p.x))
-                  p.height = prefs.getInt(Prefs.PANEL_H, p.height).coerceIn(minH, maxOf(minH, s.h - p.y))
-                  runCatching { wm.updateViewLayout(v, p) }
+                  p.width = prefs?.getInt(Prefs.PANEL_W, p.width)?.coerceIn(minW, maxOf(minW, sw - p.x)) ?: p.width
+                  p.height = prefs?.getInt(Prefs.PANEL_H, p.height)?.coerceIn(minH, maxOf(minH, sh - p.y)) ?: p.height
+                  runCatching { wm?.updateViewLayout(v, p) }
               }
 
+              @SuppressLint("ClickableViewAccessibility")
               private fun openPanel(crop: Bitmap? = null) {
                   closePanel()
-                  val s = screenSize()
+                  val (sw, sh) = screenSize()
+                  val p = prefs!!
                   val minW = dp(240)
                   val minH = dp(220)
-                  val pw = prefs.getInt(Prefs.PANEL_W, (s.w * 0.92f).toInt()).coerceIn(minW, maxOf(minW, s.w))
-                  val ph = prefs.getInt(Prefs.PANEL_H, dp(420)).coerceIn(minH, maxOf(minH, s.h))
-                  val px = prefs.getInt(Prefs.PANEL_X, (s.w - pw) / 2).coerceIn(0, maxOf(0, s.w - pw))
-                  val py = prefs.getInt(Prefs.PANEL_Y, dp(64)).coerceIn(0, maxOf(0, s.h - ph))
+                  val pw = p.getInt(Prefs.PANEL_W, (sw * 0.92f).toInt()).coerceIn(minW, maxOf(minW, sw))
+                  val ph = p.getInt(Prefs.PANEL_H, dp(420)).coerceIn(minH, maxOf(minH, sh))
+                  val px = p.getInt(Prefs.PANEL_X, (sw - pw) / 2).coerceIn(0, maxOf(0, sw - pw))
+                  val py = p.getInt(Prefs.PANEL_Y, dp(64)).coerceIn(0, maxOf(0, sh - ph))
 
                   val bg = GradientDrawable().apply {
                       setColor(Color.WHITE)
@@ -739,7 +836,7 @@ jobs:
                   val box = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       background = bg
-                      setPadding(dp(12), dp(8), dp(12), dp(24))   // ruang bawah untuk pegangan resize
+                      setPadding(dp(12), dp(8), dp(12), dp(24))
                       elevation = dp(8).toFloat()
                   }
 
@@ -774,8 +871,10 @@ jobs:
                       setTextIsSelectable(true)
                   }
                   answerView = answer
-                  box.addView(ScrollView(this).apply { addView(answer) },
-                      LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                  box.addView(
+                      ScrollView(this).apply { addView(answer) },
+                      LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+                  )
 
                   val input = EditText(this).apply {
                       hint = "Tanya lebih lanjut…"
@@ -799,13 +898,19 @@ jobs:
 
                   val grip = GripView(this)
                   val root = FrameLayout(this)
-                  root.addView(box, FrameLayout.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                  root.addView(grip, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.BOTTOM or Gravity.END))
+                  root.addView(
+                      box,
+                      FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                  )
+                  root.addView(
+                      grip,
+                      FrameLayout.LayoutParams(dp(40), dp(40), Gravity.BOTTOM or Gravity.END)
+                  )
 
                   val params = WindowManager.LayoutParams(
-                      pw, ph,
-                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                      pw,
+                      ph,
+                      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                       WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                       PixelFormat.TRANSLUCENT
                   ).apply {
@@ -815,66 +920,69 @@ jobs:
                       softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                   }
 
-                  // Geser jendela: seret area header (di luar tombol).
-                  var startX = 0; var startY = 0
-                  var touchX = 0f; var touchY = 0f
+                  var startX = 0
+                  var startY = 0
+                  var touchX = 0f
+                  var touchY = 0f
                   header.setOnTouchListener { _, e ->
                       when (e.action) {
                           MotionEvent.ACTION_DOWN -> {
-                              startX = params.x; startY = params.y
-                              touchX = e.rawX; touchY = e.rawY
+                              startX = params.x
+                              startY = params.y
+                              touchX = e.rawX
+                              touchY = e.rawY
                           }
                           MotionEvent.ACTION_MOVE -> {
-                              params.x = (startX + (e.rawX - touchX)).toInt().coerceIn(0, maxOf(0, s.w - params.width))
-                              params.y = (startY + (e.rawY - touchY)).toInt().coerceIn(0, maxOf(0, s.h - params.height))
-                              wm.updateViewLayout(root, params)
+                              params.x = (startX + (e.rawX - touchX)).toInt().coerceIn(0, maxOf(0, sw - params.width))
+                              params.y = (startY + (e.rawY - touchY)).toInt().coerceIn(0, maxOf(0, sh - params.height))
+                              wm?.updateViewLayout(root, params)
                           }
                           MotionEvent.ACTION_UP -> savePanel(params)
                       }
                       true
                   }
 
-                  // Besarkan / kecilkan lebar & tinggi: seret pegangan di pojok kanan bawah.
-                  var startW = 0; var startH = 0
+                  var startW = 0
+                  var startH = 0
                   grip.setOnTouchListener { _, e ->
                       when (e.action) {
                           MotionEvent.ACTION_DOWN -> {
-                              startW = params.width; startH = params.height
-                              touchX = e.rawX; touchY = e.rawY
+                              startW = params.width
+                              startH = params.height
+                              touchX = e.rawX
+                              touchY = e.rawY
                           }
                           MotionEvent.ACTION_MOVE -> {
                               params.width = (startW + (e.rawX - touchX)).toInt()
-                                  .coerceIn(minW, maxOf(minW, s.w - params.x))
+                                  .coerceIn(minW, maxOf(minW, sw - params.x))
                               params.height = (startH + (e.rawY - touchY)).toInt()
-                                  .coerceIn(minH, maxOf(minH, s.h - params.y))
-                              wm.updateViewLayout(root, params)
+                                  .coerceIn(minH, maxOf(minH, sh - params.y))
+                              wm?.updateViewLayout(root, params)
                           }
                           MotionEvent.ACTION_UP -> savePanel(params)
                       }
                       true
                   }
 
-                  wm.addView(root, params)
+                  wm?.addView(root, params)
                   panel = root
                   panelParams = params
               }
 
               private fun closePanel() {
-                  panel?.let { runCatching { wm.removeView(it) } }
+                  panel?.let { v -> runCatching { wm?.removeView(v) } }
                   panel = null
                   panelParams = null
                   answerView = null
               }
-
-              // ---------- AI call (Google Gemini API) ----------
 
               private fun ask(question: String, imageB64: String? = null) {
                   val msg = JSONObject().put("role", "user").put("content", question)
                   if (imageB64 != null) msg.put("image", imageB64)
                   history.put(msg)
                   answerView?.text = "Berpikir…"
-                  val apiKey = prefs.getString(Prefs.API_KEY, "") ?: ""
-                  val model = prefs.getString(Prefs.MODEL, Prefs.DEFAULT_MODEL).orEmpty().ifBlank { Prefs.DEFAULT_MODEL }
+                  val apiKey = prefs?.getString(Prefs.API_KEY, "") ?: ""
+                  val model = prefs?.getString(Prefs.MODEL, Prefs.DEFAULT_MODEL).orEmpty().ifBlank { Prefs.DEFAULT_MODEL }
                   val snapshot = JSONArray(history.toString())
 
                   Thread {
@@ -884,7 +992,7 @@ jobs:
                               history.put(JSONObject().put("role", "model").put("content", text))
                               answerView?.text = text
                           }.onFailure { e ->
-                              history.remove(history.length() - 1) // keep user/model alternation valid
+                              history.remove(history.length() - 1)
                               answerView?.text = "Error: ${e.message}"
                           }
                       }
@@ -941,178 +1049,16 @@ jobs:
               }
           }
           ZZEOFZZ
-          mkdir -p "$(dirname 'app/src/main/java/com/example/askai/Prefs.kt')"
-          cat > 'app/src/main/java/com/example/askai/Prefs.kt' <<'ZZEOFZZ'
-          package com.example.askai
 
-          import android.content.Context
-
-          object Prefs {
-              const val NAME = "settings"
-              const val API_KEY = "api_key"
-              const val MODEL = "model"
-              const val SIZE_DP = "size_dp"
-              const val OPACITY = "opacity"
-              const val POS_X = "pos_x"
-              const val POS_Y = "pos_y"
-              const val PANEL_W = "panel_w"
-              const val PANEL_H = "panel_h"
-              const val PANEL_X = "panel_x"
-              const val PANEL_Y = "panel_y"
-
-              const val DEFAULT_MODEL = "gemini-flash-latest"
-              const val DEFAULT_SIZE = 56
-              const val DEFAULT_OPACITY = 90
-              const val MIN_SIZE = 32
-              const val MAX_SIZE = 140
-              const val MIN_OPACITY = 0
-              const val MAX_OPACITY = 100
-          }
-
-          fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-          ZZEOFZZ
-          mkdir -p "$(dirname 'app/src/main/java/com/example/askai/SelectView.kt')"
-          cat > 'app/src/main/java/com/example/askai/SelectView.kt' <<'ZZEOFZZ'
-          package com.example.askai
-
-          import android.content.Context
-          import android.graphics.Bitmap
-          import android.graphics.Canvas
-          import android.graphics.Color
-          import android.graphics.Paint
-          import android.graphics.Path
-          import android.graphics.RectF
-          import android.view.MotionEvent
-          import android.view.View
-          import kotlin.math.max
-          import kotlin.math.min
-
-          /** Menampilkan screenshot beku; pengguna menggambar lingkaran bebas, lalu area itu dipotong. */
-          class SelectView(
-              context: Context,
-              private val shot: Bitmap,
-              private val onSelected: (Bitmap) -> Unit
-          ) : View(context) {
-
-              private val path = Path()
-              private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                  style = Paint.Style.STROKE
-                  strokeWidth = context.dp(9).toFloat()
-                  color = Color.argb(120, 108, 92, 231)
-                  strokeCap = Paint.Cap.ROUND
-                  strokeJoin = Paint.Join.ROUND
-              }
-              private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                  style = Paint.Style.STROKE
-                  strokeWidth = context.dp(3).toFloat()
-                  color = Color.WHITE
-                  strokeCap = Paint.Cap.ROUND
-                  strokeJoin = Paint.Join.ROUND
-              }
-              private val scrim = Paint().apply { color = Color.argb(90, 0, 0, 0) }
-
-              private var minX = 0f
-              private var minY = 0f
-              private var maxX = 0f
-              private var maxY = 0f
-
-              override fun onDraw(canvas: Canvas) {
-                  canvas.drawBitmap(shot, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), null)
-                  canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
-                  canvas.drawPath(path, glow)
-                  canvas.drawPath(path, line)
-              }
-
-              override fun onTouchEvent(e: MotionEvent): Boolean {
-                  when (e.action) {
-                      MotionEvent.ACTION_DOWN -> {
-                          path.reset()
-                          path.moveTo(e.x, e.y)
-                          minX = e.x; maxX = e.x; minY = e.y; maxY = e.y
-                          invalidate()
-                      }
-                      MotionEvent.ACTION_MOVE -> {
-                          path.lineTo(e.x, e.y)
-                          minX = min(minX, e.x); maxX = max(maxX, e.x)
-                          minY = min(minY, e.y); maxY = max(maxY, e.y)
-                          invalidate()
-                      }
-                      MotionEvent.ACTION_UP -> {
-                          val pad = context.dp(12)
-                          val l = max(0f, minX - pad)
-                          val t = max(0f, minY - pad)
-                          val r = min(width.toFloat(), maxX + pad)
-                          val b = min(height.toFloat(), maxY + pad)
-                          if (r - l < context.dp(24) || b - t < context.dp(24)) {
-                              path.reset()          // terlalu kecil, ulangi
-                              invalidate()
-                          } else {
-                              val sx = shot.width.toFloat() / width
-                              val sy = shot.height.toFloat() / height
-                              val x = (l * sx).toInt().coerceIn(0, shot.width - 1)
-                              val y = (t * sy).toInt().coerceIn(0, shot.height - 1)
-                              val w = ((r - l) * sx).toInt().coerceIn(1, shot.width - x)
-                              val h = ((b - t) * sy).toInt().coerceIn(1, shot.height - y)
-                              onSelected(Bitmap.createBitmap(shot, x, y, w, h))
-                          }
-                      }
-                  }
-                  return true
-              }
-          }
-          ZZEOFZZ
-          mkdir -p "$(dirname 'app/src/main/res/drawable/ic_logo.xml')"
-          cat > 'app/src/main/res/drawable/ic_logo.xml' <<'ZZEOFZZ'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="48dp"
-              android:height="48dp"
-              android:viewportWidth="48"
-              android:viewportHeight="48">
-              <path
-                  android:fillColor="#6C5CE7"
-                  android:pathData="M24,24m-23,0a23,23 0,1 1,46 0a23,23 0,1 1,-46 0" />
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M24,10L27.5,20.5L38,24L27.5,27.5L24,38L20.5,27.5L10,24L20.5,20.5Z" />
-          </vector>
-          ZZEOFZZ
-          mkdir -p "$(dirname 'app/src/main/res/values/strings.xml')"
-          cat > 'app/src/main/res/values/strings.xml' <<'ZZEOFZZ'
-          <resources>
-              <string name="app_name">Ask AI Float</string>
-          </resources>
-          ZZEOFZZ
-          mkdir -p "$(dirname 'build.gradle.kts')"
-          cat > 'build.gradle.kts' <<'ZZEOFZZ'
-          plugins {
-              id("com.android.application") version "8.5.2" apply false
-              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-          }
-          ZZEOFZZ
-          mkdir -p "$(dirname 'gradle.properties')"
-          cat > 'gradle.properties' <<'ZZEOFZZ'
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          android.nonTransitiveRClass=true
-          kotlin.code.style=official
-          ZZEOFZZ
-          mkdir -p "$(dirname 'settings.gradle.kts')"
-          cat > 'settings.gradle.kts' <<'ZZEOFZZ'
-          pluginManagement {
-              repositories { google(); mavenCentral(); gradlePluginPortal() }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories { google(); mavenCentral() }
-          }
-          rootProject.name = "FloateeAI"
-          include(":app")
-          ZZEOFZZ
       - name: Build APK
         run: gradle assembleDebug --no-daemon
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AskAIFloat.apk
-          gh release create "v${{ github.run_number }}" AskAIFloat.apk --title "Ask AI Float v${{ github.run_number }}" --notes "APK debug"
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          test -n "$APK_PATH"
+          cp "$APK_PATH" AskAIFloat.apk
+          TAG="v${{ github.run_number }}-${{ github.run_attempt }}"
+          gh release create "$TAG" AskAIFloat.apk --title "Ask AI Float $TAG" --notes "APK debug"
