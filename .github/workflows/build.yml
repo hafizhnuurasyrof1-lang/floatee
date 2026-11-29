@@ -517,12 +517,8 @@ jobs:
           import android.widget.LinearLayout
           import android.widget.TextView
           import android.widget.Toast
-          import java.io.ByteArrayOutputStream
           import java.io.File
           import java.io.FileOutputStream
-          import java.net.HttpURLConnection
-          import java.net.URL
-          import java.util.concurrent.Executors
           import kotlin.math.abs
           import kotlin.math.roundToInt
 
@@ -531,7 +527,6 @@ jobs:
               private var wm: WindowManager? = null
               private var prefs: SharedPreferences? = null
               private val handler = Handler(Looper.getMainLooper())
-              private val ioExecutor = Executors.newSingleThreadExecutor()
 
               private var bubble: ImageView? = null
               private lateinit var bubbleParams: WindowManager.LayoutParams
@@ -565,7 +560,6 @@ jobs:
 
               override fun onDestroy() {
                   cleanup()
-                  ioExecutor.shutdownNow()
                   super.onDestroy()
               }
 
@@ -769,75 +763,10 @@ jobs:
                   latestCropUri = uri
 
                   val webView = showFloatingSearchWindow(uri)
+                  webView.loadUrl("https://lens.google.com/")
 
-                  ioExecutor.execute {
-                      val lensResultUrl = uploadToLensAndGetUrl(crop)
-                      handler.post {
-                          if (!lensResultUrl.isNullOrBlank()) {
-                              webView.loadUrl(lensResultUrl)
-                          } else {
-                              webView.loadUrl("https://lens.google.com/")
-                          }
-                      }
-                  }
-              }
-
-              private fun uploadToLensAndGetUrl(crop: Bitmap): String? {
-                  return try {
-                      val baos = ByteArrayOutputStream()
-                      crop.compress(Bitmap.CompressFormat.JPEG, 88, baos)
-                      val bytes = baos.toByteArray()
-
-                      val boundary = "----FloateeBoundary" + System.currentTimeMillis()
-                      val endpoint = "https://lens.google.com/v3/upload?hl=id"
-                      val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                          requestMethod = "POST"
-                          doOutput = true
-                          instanceFollowRedirects = false
-                          connectTimeout = 12000
-                          readTimeout = 15000
-                          setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary)
-                          setRequestProperty(
-                              "User-Agent",
-                              "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
-                          )
-                      }
-
-                      val cr = 13.toChar().toString()
-                      val lf = 10.toChar().toString()
-                      val eol = cr + lf
-                      val dashDash = "--"
-                      val head = dashDash + boundary + eol + "Content-Disposition: form-data; name=encoded_image; filename=crop.jpg" + eol + "Content-Type: image/jpeg" + eol + eol
-                      val foot = eol + dashDash + boundary + dashDash + eol
-
-                      conn.outputStream.use { out ->
-                          out.write(head.toByteArray(Charsets.UTF_8))
-                          out.write(bytes)
-                          out.write(foot.toByteArray(Charsets.UTF_8))
-                          out.flush()
-                      }
-
-                      val code = conn.responseCode
-                      val location = conn.getHeaderField("Location")
-                      if (code in 300..399 && !location.isNullOrBlank()) {
-                          if (location.startsWith("http")) location else "https://lens.google.com" + location
-                      } else {
-                          val body = runCatching {
-                              conn.inputStream.bufferedReader().use { it.readText() }
-                          }.getOrNull().orEmpty()
-                          val idx = body.indexOf("https://lens.google.com/search?")
-                          if (idx >= 0) {
-                              var end = idx
-                              while (end < body.length && body[end] != '"' && body[end] != ''' && body[end] != '<' && !body[end].isWhitespace()) {
-                                  end++
-                              }
-                              body.substring(idx, end)
-                          } else {
-                              null
-                          }
-                      }
-                  } catch (_: Exception) {
-                      null
+                  if (uri != null) {
+                      handler.postDelayed({ sendToLensApp(uri) }, 180)
                   }
               }
 
@@ -981,13 +910,6 @@ jobs:
                               return false
                           }
                       }
-                      loadDataWithBaseURL(
-                          null,
-                          "<html><body style='font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;color:#334155;'><div>Mengirim gambar crop ke Google Lens...</div></body></html>",
-                          "text/html",
-                          "UTF-8",
-                          null
-                      )
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
                   }
 
@@ -1100,7 +1022,7 @@ jobs:
           ZZEOFZZ
 
       - name: Build APK
-        run: gradle assembleDebug --no-daemon --console=plain
+        run: gradle assembleDebug --no-daemon
 
       - name: Publish release
         env:
